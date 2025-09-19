@@ -1,0 +1,1659 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>悬崖漫步 Q-Learning 学习工具</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        /* 全局样式 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+        }
+
+        /* 标题样式 */
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        h3 {
+            color: #34495e;
+            margin-bottom: 15px;
+            font-size: 1.2em;
+        }
+
+        /* 控制面板样式 */
+        .controls {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 25px;
+            border: 1px solid #e9ecef;
+        }
+
+        .params {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .param-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: white;
+            padding: 10px 15px;
+            border-radius: 8px;
+            border: 1px solid #dee2e6;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+        }
+
+        .param-group label {
+            font-weight: 600;
+            color: #495057;
+            min-width: 80px;
+        }
+
+        input[type="range"] {
+            width: 120px;
+            height: 6px;
+            border-radius: 3px;
+            background: #ddd;
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #4ECDC4;
+            cursor: pointer;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #4ECDC4;
+            cursor: pointer;
+            border: none;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+        }
+
+        .value-display {
+            background: #e9ecef;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+            font-weight: bold;
+            color: #495057;
+            min-width: 50px;
+            text-align: center;
+        }
+
+        /* 按钮样式 */
+        .button-group {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.15);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        #startBtn {
+            background: linear-gradient(135deg, #4ECDC4, #44A08D);
+            color: white;
+        }
+
+        #pauseBtn {
+            background: linear-gradient(135deg, #FFB74D, #FF8A65);
+            color: white;
+        }
+
+        #resetBtn {
+            background: linear-gradient(135deg, #FF6B6B, #EE5A52);
+            color: white;
+        }
+
+        #stepBtn {
+            background: linear-gradient(135deg, #A8E6CF, #7FCDCD);
+            color: #2c3e50;
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* 统计信息样式 */
+        .stats {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            padding: 15px 20px;
+            border-radius: 10px;
+            margin-bottom: 25px;
+            display: flex;
+            justify-content: space-around;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .stat-item {
+            text-align: center;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 10px 15px;
+            border-radius: 8px;
+            backdrop-filter: blur(10px);
+        }
+
+        .stat-label {
+            font-size: 0.9em;
+            opacity: 0.9;
+            margin-bottom: 5px;
+        }
+
+        .stat-value {
+            font-size: 1.4em;
+            font-weight: bold;
+            font-family: 'Courier New', monospace;
+        }
+
+        /* 可视化区域样式 */
+        .canvas-container {
+            display: grid;
+            grid-template-columns: auto 1fr;
+            gap: 30px;
+            align-items: start;
+        }
+
+        .canvas-section {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1);
+            border: 1px solid #e9ecef;
+        }
+
+        #gameCanvas {
+            border: 2px solid #4ECDC4;
+            border-radius: 8px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+            background: white;
+        }
+
+        #chartCanvas {
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            background: white;
+        }
+
+        /* 响应式设计 */
+        @media (max-width: 1200px) {
+            .canvas-container {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 20px;
+            }
+
+            h1 {
+                font-size: 2em;
+            }
+
+            .params {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .param-group {
+                justify-content: space-between;
+            }
+
+            .stats {
+                flex-direction: column;
+            }
+
+            .button-group {
+                justify-content: center;
+            }
+        }
+
+        /* 加载动画 */
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* 提示信息 */
+        .info-panel {
+            background: #e3f2fd;
+            border: 1px solid #bbdefb;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 20px;
+            color: #1565c0;
+        }
+
+        .info-panel h4 {
+            margin-bottom: 10px;
+            color: #0d47a1;
+        }
+
+        .info-panel ul {
+            margin-left: 20px;
+        }
+
+        .info-panel li {
+            margin-bottom: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🏔️ 悬崖漫步 Q-Learning 学习工具</h1>
+        
+        <!-- 使用说明 -->
+        <div class="info-panel">
+            <h4>📖 使用说明</h4>
+            <ul>
+                <li><strong>目标</strong>: 智能体从起点(绿色)到达终点(金色)，避免掉入悬崖(红色)</li>
+                <li><strong>奖励</strong>: 每步-1分，掉入悬崖-100分，到达终点0分</li>
+                <li><strong>参数调节</strong>: 学习率控制学习速度，探索率控制随机性，折扣因子控制未来奖励重要性</li>
+                <li><strong>训练控制</strong>: 可以开始/暂停训练，重置环境，或单步执行观察过程</li>
+            </ul>
+        </div>
+        
+        <!-- 参数控制面板 -->
+        <div class="controls">
+            <div class="params">
+                <div class="param-group">
+                    <label>学习率:</label>
+                    <input type="range" id="learningRate" min="0.01" max="1" step="0.01" value="0.1">
+                    <span class="value-display" id="learningRateValue">0.100</span>
+                </div>
+                
+                <div class="param-group">
+                    <label>探索率:</label>
+                    <input type="range" id="epsilon" min="0.01" max="1" step="0.01" value="0.1">
+                    <span class="value-display" id="epsilonValue">0.100</span>
+                </div>
+                
+                <div class="param-group">
+                    <label>折扣因子:</label>
+                    <input type="range" id="discountFactor" min="0.1" max="0.99" step="0.01" value="0.9">
+                    <span class="value-display" id="discountFactorValue">0.90</span>
+                </div>
+            </div>
+            
+            <div class="button-group">
+                <button id="startBtn">🚀 开始训练</button>
+                <button id="pauseBtn" disabled>⏸️ 暂停</button>
+                <button id="resetBtn">🔄 重置</button>
+                <button id="stepBtn">👣 单步执行</button>
+            </div>
+        </div>
+        
+        <!-- 统计信息面板 -->
+        <div class="stats">
+            <div class="stat-item">
+                <div class="stat-label">当前Episode</div>
+                <div class="stat-value" id="episodeCount">0</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-label">当前奖励</div>
+                <div class="stat-value" id="currentReward">0</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-label">平均奖励</div>
+                <div class="stat-value" id="avgReward">0</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-label">成功次数</div>
+                <div class="stat-value" id="successCount">0</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-label">成功率</div>
+                <div class="stat-value" id="successRate">0%</div>
+            </div>
+        </div>
+        
+        <!-- 可视化区域 -->
+        <div class="canvas-container">
+            <div class="canvas-section">
+                <h3>🎮 环境可视化</h3>
+                <canvas id="gameCanvas" width="480" height="160"></canvas>
+                
+                <!-- 可视化选项 -->
+                <div style="margin-top: 15px;">
+                    <label style="margin-right: 15px;">
+                        <input type="checkbox" id="showQValues"> 显示Q值
+                    </label>
+                    <label style="margin-right: 15px;">
+                        <input type="checkbox" id="showPolicy"> 显示策略
+                    </label>
+                    <label>
+                        <input type="checkbox" id="debugMode"> 调试模式
+                    </label>
+                </div>
+            </div>
+            
+            <div class="canvas-section">
+                <h3>📊 奖励曲线</h3>
+                <div style="position: relative; height: 250px;">
+                    <canvas id="rewardChart"></canvas>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 额外统计信息 -->
+        <div class="canvas-container" style="margin-top: 20px;">
+            <div class="canvas-section">
+                <h3>📈 训练参数</h3>
+                <div class="params">
+                    <div class="param-group">
+                        <label>训练速度:</label>
+                        <input type="range" id="trainingSpeed" min="1" max="4" step="1" value="2">
+                        <span class="value-display" id="trainingSpeedValue">2</span>
+                    </div>
+                </div>
+                
+                <!-- 详细统计 -->
+                <div class="stats" style="margin-top: 15px;">
+                    <div class="stat-item">
+                        <div class="stat-label">总回合数</div>
+                        <div class="stat-value" id="episodeCount">0</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-label">成功次数</div>
+                        <div class="stat-value" id="successCount">0</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-label">总步数</div>
+                        <div class="stat-value" id="totalSteps">0</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-label">学习率</div>
+                        <div class="stat-value" id="learningRateValue">0.100</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-label">探索率</div>
+                        <div class="stat-value" id="epsilonValue">0.100</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-label">折扣因子</div>
+                        <div class="stat-value" id="discountFactorValue">0.90</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="canvas-section">
+                <h3>📊 Q值统计</h3>
+                <div style="position: relative; height: 250px;">
+                    <canvas id="qValueChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // 全局变量和常量定义
+        const ACTIONS = {UP: 0, DOWN: 1, LEFT: 2, RIGHT: 3};
+        const ACTION_NAMES = ['↑', '↓', '←', '→'];
+        const GRID_WIDTH = 12;
+        const GRID_HEIGHT = 4;
+        const CELL_SIZE = 40;
+        
+        // 游戏状态对象
+        let gameState = {
+            // 环境参数
+            gridSize: {width: GRID_WIDTH, height: GRID_HEIGHT},
+            startPos: {row: 3, col: 0},
+            goalPos: {row: 3, col: 11},
+            cliffCols: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+            
+            // 智能体状态
+            currentPos: {row: 3, col: 0},
+            qTable: Array(GRID_WIDTH * GRID_HEIGHT).fill().map(() => Array(4).fill(0)),
+            
+            // 训练参数
+            params: {
+                learningRate: 0.1,
+                epsilon: 0.1,
+                discountFactor: 0.9
+            },
+            
+            // 训练状态
+            episode: 0,
+            currentReward: 0,
+            totalSteps: 0,
+            isTraining: false,
+            isPaused: false,
+            
+            // 历史记录
+            rewardHistory: [],
+            stepHistory: [],
+            successCount: 0
+        };
+        
+        // 状态编码解码函数
+        function encodeState(row, col) {
+            return row * GRID_WIDTH + col;
+        }
+        
+        function decodeState(state) {
+            return {
+                row: Math.floor(state / GRID_WIDTH),
+                col: state % GRID_WIDTH
+            };
+        }
+        
+        // 工具函数
+        function sleep(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+        
+        function updateDisplay(elementId, value) {
+            const element = document.getElementById(elementId);
+            if (element) {
+                element.textContent = value;
+            }
+        }
+        
+        // 页面加载完成后初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('🎮 悬崖漫步RL学习工具已加载');
+            console.log('📋 项目初始化完成，准备实现核心功能...');
+            
+            // 初始化参数控制事件监听器
+            initializeControls();
+            
+            // 初始化Canvas
+            initializeCanvas();
+            
+            // 显示初始状态
+            updateStats();
+        });
+        
+        // 初始化控制面板
+        function initializeControls() {
+            // 学习率控制
+            const learningRateSlider = document.getElementById('learningRate');
+            const lrValue = document.getElementById('lrValue');
+            learningRateSlider.addEventListener('input', function(e) {
+                gameState.params.learningRate = parseFloat(e.target.value);
+                lrValue.textContent = e.target.value;
+            });
+            
+            // 探索率控制
+            const epsilonSlider = document.getElementById('epsilon');
+            const epValue = document.getElementById('epValue');
+            epsilonSlider.addEventListener('input', function(e) {
+                gameState.params.epsilon = parseFloat(e.target.value);
+                epValue.textContent = e.target.value;
+            });
+            
+            // 折扣因子控制
+            const discountSlider = document.getElementById('discountFactor');
+            const dfValue = document.getElementById('dfValue');
+            discountSlider.addEventListener('input', function(e) {
+                gameState.params.discountFactor = parseFloat(e.target.value);
+                dfValue.textContent = e.target.value;
+            });
+            
+            // 按钮事件监听器（暂时为占位符）
+            document.getElementById('startBtn').addEventListener('click', function() {
+                console.log('🚀 开始训练按钮被点击');
+                // TODO: 实现训练逻辑
+            });
+            
+            document.getElementById('pauseBtn').addEventListener('click', function() {
+                console.log('⏸️ 暂停按钮被点击');
+                // TODO: 实现暂停逻辑
+            });
+            
+            document.getElementById('resetBtn').addEventListener('click', function() {
+                console.log('🔄 重置按钮被点击');
+                resetGame();
+            });
+            
+            document.getElementById('stepBtn').addEventListener('click', function() {
+                console.log('👣 单步执行按钮被点击');
+                // TODO: 实现单步执行逻辑
+            });
+        }
+        
+        // 初始化Canvas
+        function initializeCanvas() {
+            const canvas = document.getElementById('gameCanvas');
+            const ctx = canvas.getContext('2d');
+            
+            // 绘制初始网格
+            drawGrid(ctx);
+            drawEnvironment(ctx);
+            drawAgent(ctx);
+            
+            console.log('🎨 Canvas初始化完成');
+        }
+        
+        // 绘制网格
+        function drawGrid(ctx) {
+            ctx.strokeStyle = '#e0e0e0';
+            ctx.lineWidth = 1;
+            
+            // 绘制垂直线
+            for (let i = 0; i <= GRID_WIDTH; i++) {
+                ctx.beginPath();
+                ctx.moveTo(i * CELL_SIZE, 0);
+                ctx.lineTo(i * CELL_SIZE, GRID_HEIGHT * CELL_SIZE);
+                ctx.stroke();
+            }
+            
+            // 绘制水平线
+            for (let i = 0; i <= GRID_HEIGHT; i++) {
+                ctx.beginPath();
+                ctx.moveTo(0, i * CELL_SIZE);
+                ctx.lineTo(GRID_WIDTH * CELL_SIZE, i * CELL_SIZE);
+                ctx.stroke();
+            }
+        }
+        
+        // 绘制环境元素
+        function drawEnvironment(ctx) {
+            // 起点 (绿色)
+            fillCell(ctx, gameState.startPos.row, gameState.startPos.col, '#90EE90');
+            
+            // 目标 (金色)
+            fillCell(ctx, gameState.goalPos.row, gameState.goalPos.col, '#FFD700');
+            
+            // 悬崖 (红色)
+            gameState.cliffCols.forEach(col => {
+                fillCell(ctx, 3, col, '#FF6B6B');
+            });
+        }
+        
+        // 绘制智能体
+        function drawAgent(ctx) {
+            const {row, col} = gameState.currentPos;
+            ctx.fillStyle = '#4ECDC4';
+            ctx.beginPath();
+            ctx.arc(
+                col * CELL_SIZE + CELL_SIZE / 2,
+                row * CELL_SIZE + CELL_SIZE / 2,
+                CELL_SIZE / 3,
+                0, 2 * Math.PI
+            );
+            ctx.fill();
+            
+            // 添加边框
+            ctx.strokeStyle = '#2c3e50';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+        }
+        
+        // 填充单元格
+        function fillCell(ctx, row, col, color) {
+            ctx.fillStyle = color;
+            ctx.fillRect(
+                col * CELL_SIZE + 1,
+                row * CELL_SIZE + 1,
+                CELL_SIZE - 2,
+                CELL_SIZE - 2
+            );
+        }
+        
+        // 重置游戏
+        function resetGame() {
+            gameState.currentPos = {row: 3, col: 0};
+            gameState.episode = 0;
+            gameState.currentReward = 0;
+            gameState.totalSteps = 0;
+            gameState.isTraining = false;
+            gameState.isPaused = false;
+            gameState.rewardHistory = [];
+            gameState.stepHistory = [];
+            gameState.successCount = 0;
+            gameState.qTable = Array(GRID_WIDTH * GRID_HEIGHT).fill().map(() => Array(4).fill(0));
+            
+            updateStats();
+            
+            // 重新绘制Canvas
+            const canvas = document.getElementById('gameCanvas');
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            drawGrid(ctx);
+            drawEnvironment(ctx);
+            drawAgent(ctx);
+            
+            console.log('🔄 游戏已重置');
+        }
+        
+        // 更新统计信息
+        function updateStats() {
+            updateDisplay('episode', gameState.episode);
+            updateDisplay('currentReward', gameState.currentReward);
+            
+            if (gameState.rewardHistory.length > 0) {
+                const avgReward = gameState.rewardHistory.reduce((a, b) => a + b, 0) / gameState.rewardHistory.length;
+                updateDisplay('avgReward', avgReward.toFixed(1));
+                
+                const bestReward = Math.max(...gameState.rewardHistory);
+                updateDisplay('bestReward', bestReward);
+                
+                const successRate = (gameState.successCount / gameState.rewardHistory.length * 100).toFixed(1);
+                updateDisplay('successRate', successRate + '%');
+            } else {
+                updateDisplay('avgReward', '0');
+                updateDisplay('bestReward', '-∞');
+                updateDisplay('successRate', '0%');
+            }
+        }
+        
+        // ==================== Q-Learning算法引擎 ====================
+        class QLearningEngine {
+            constructor(gameState) {
+                this.state = gameState;
+                this.debugMode = false;
+            }
+            
+            // ε-贪心策略选择动作
+            selectAction(state) {
+                if (Math.random() < this.state.params.epsilon) {
+                    // 随机探索
+                    const action = Math.floor(Math.random() * 4);
+                    if (this.debugMode) {
+                        console.log(`🎲 探索动作: ${ACTION_NAMES[action]} (ε=${this.state.params.epsilon})`);
+                    }
+                    return action;
+                }
+                
+                // 贪心选择最优动作
+                const qValues = this.state.qTable[state];
+                const maxQ = Math.max(...qValues);
+                
+                // 处理多个最优动作的情况（随机选择其中一个）
+                const bestActions = [];
+                for (let i = 0; i < qValues.length; i++) {
+                    if (Math.abs(qValues[i] - maxQ) < 1e-10) {
+                        bestActions.push(i);
+                    }
+                }
+                
+                const action = bestActions[Math.floor(Math.random() * bestActions.length)];
+                
+                if (this.debugMode) {
+                    console.log(`🎯 贪心动作: ${ACTION_NAMES[action]} (Q=${maxQ.toFixed(3)})`);
+                }
+                
+                return action;
+            }
+            
+            // 更新Q值 (标准Q-Learning公式)
+            updateQValue(state, action, reward, nextState) {
+                const {learningRate, discountFactor} = this.state.params;
+                const currentQ = this.state.qTable[state][action];
+                const maxNextQ = Math.max(...this.state.qTable[nextState]);
+                
+                // Q(s,a) = Q(s,a) + α[r + γ*max(Q(s',a')) - Q(s,a)]
+                const newQ = currentQ + learningRate * (reward + discountFactor * maxNextQ - currentQ);
+                this.state.qTable[state][action] = newQ;
+                
+                if (this.debugMode) {
+                    console.log(`📊 Q值更新: Q(${state},${ACTION_NAMES[action]}) = ${currentQ.toFixed(3)} → ${newQ.toFixed(3)}`);
+                }
+            }
+            
+            // 获取状态的最优动作
+            getBestAction(state) {
+                const qValues = this.state.qTable[state];
+                const maxQ = Math.max(...qValues);
+                return qValues.indexOf(maxQ);
+            }
+            
+            // 获取状态的Q值
+            getQValues(state) {
+                return [...this.state.qTable[state]]; // 返回副本
+            }
+            
+            // 获取策略（每个状态的最优动作）
+            getPolicy() {
+                const policy = {};
+                for (let state = 0; state < this.state.qTable.length; state++) {
+                    policy[state] = this.getBestAction(state);
+                }
+                return policy;
+            }
+            
+            // 重置Q值表
+            reset() {
+                this.state.qTable = Array(GRID_WIDTH * GRID_HEIGHT).fill().map(() => Array(4).fill(0));
+                console.log('🔄 Q值表已重置');
+            }
+            
+            // 设置调试模式
+            setDebugMode(enabled) {
+                this.debugMode = enabled;
+                console.log(`🐛 调试模式: ${enabled ? '开启' : '关闭'}`);
+            }
+            
+            // 获取Q值表统计信息
+            getQTableStats() {
+                let nonZeroCount = 0;
+                let totalQ = 0;
+                let maxQ = -Infinity;
+                let minQ = Infinity;
+                
+                for (let state = 0; state < this.state.qTable.length; state++) {
+                    for (let action = 0; action < 4; action++) {
+                        const q = this.state.qTable[state][action];
+                        if (Math.abs(q) > 1e-10) {
+                            nonZeroCount++;
+                            totalQ += q;
+                            maxQ = Math.max(maxQ, q);
+                            minQ = Math.min(minQ, q);
+                        }
+                    }
+                }
+                
+                return {
+                    nonZeroCount,
+                    avgQ: nonZeroCount > 0 ? totalQ / nonZeroCount : 0,
+                    maxQ: maxQ === -Infinity ? 0 : maxQ,
+                    minQ: minQ === Infinity ? 0 : minQ,
+                    explorationRate: nonZeroCount / (GRID_WIDTH * GRID_HEIGHT * 4)
+                };
+            }
+        }
+        
+        // ==================== 环境模拟器 ====================
+        class Environment {
+            constructor(gameState) {
+                this.state = gameState;
+                this.debugMode = false;
+            }
+            
+            // 执行动作并返回结果
+            step(action) {
+                const {row, col} = this.state.currentPos;
+                let newRow = row;
+                let newCol = col;
+                
+                // 根据动作计算新位置
+                switch(action) {
+                    case ACTIONS.UP:
+                        newRow = Math.max(0, row - 1);
+                        break;
+                    case ACTIONS.DOWN:
+                        newRow = Math.min(GRID_HEIGHT - 1, row + 1);
+                        break;
+                    case ACTIONS.LEFT:
+                        newCol = Math.max(0, col - 1);
+                        break;
+                    case ACTIONS.RIGHT:
+                        newCol = Math.min(GRID_WIDTH - 1, col + 1);
+                        break;
+                }
+                
+                // 更新智能体位置
+                this.state.currentPos = {row: newRow, col: newCol};
+                
+                // 计算奖励和终止条件
+                let reward = -1; // 默认步数惩罚
+                let done = false;
+                let info = '';
+                
+                // 检查是否掉入悬崖
+                if (newRow === 3 && this.state.cliffCols.includes(newCol)) {
+                    reward = -100;
+                    done = true;
+                    info = 'cliff';
+                    if (this.debugMode) {
+                        console.log('💀 掉入悬崖！奖励: -100');
+                    }
+                    // 重置到起点
+                    this.state.currentPos = {row: 3, col: 0};
+                }
+                // 检查是否到达目标
+                else if (newRow === 3 && newCol === 11) {
+                    reward = 0;
+                    done = true;
+                    info = 'goal';
+                    this.state.successCount++;
+                    if (this.debugMode) {
+                        console.log('🎯 到达目标！奖励: 0');
+                    }
+                }
+                
+                // 更新当前奖励
+                this.state.currentReward += reward;
+                this.state.totalSteps++;
+                
+                if (this.debugMode && !done) {
+                    console.log(`🚶 移动到 (${newRow}, ${newCol})，奖励: ${reward}`);
+                }
+                
+                return {
+                    state: encodeState(newRow, newCol),
+                    reward: reward,
+                    done: done,
+                    info: info
+                };
+            }
+            
+            // 重置环境到初始状态
+            reset() {
+                this.state.currentPos = {row: 3, col: 0};
+                this.state.currentReward = 0;
+                
+                if (this.debugMode) {
+                    console.log('🔄 环境已重置到起点');
+                }
+                
+                return encodeState(3, 0);
+            }
+            
+            // 检查位置是否有效
+            isValidPosition(row, col) {
+                return row >= 0 && row < GRID_HEIGHT && col >= 0 && col < GRID_WIDTH;
+            }
+            
+            // 获取可能的动作（考虑边界）
+            getValidActions(row, col) {
+                const validActions = [];
+                
+                if (row > 0) validActions.push(ACTIONS.UP);
+                if (row < GRID_HEIGHT - 1) validActions.push(ACTIONS.DOWN);
+                if (col > 0) validActions.push(ACTIONS.LEFT);
+                if (col < GRID_WIDTH - 1) validActions.push(ACTIONS.RIGHT);
+                
+                return validActions;
+            }
+            
+            // 设置调试模式
+            setDebugMode(enabled) {
+                this.debugMode = enabled;
+            }
+            
+            // 获取环境状态信息
+            getStateInfo() {
+                const {row, col} = this.state.currentPos;
+                const state = encodeState(row, col);
+                const isCliff = row === 3 && this.state.cliffCols.includes(col);
+                const isGoal = row === 3 && col === 11;
+                const isStart = row === 3 && col === 0;
+                
+                return {
+                    position: {row, col},
+                    state,
+                    isCliff,
+                    isGoal,
+                    isStart,
+                    validActions: this.getValidActions(row, col)
+                };
+            }
+        }
+        
+        // ==================== 可视化渲染器 ====================
+        class SimpleVisualizer {
+            constructor(canvasId, gameState) {
+                this.canvas = document.getElementById(canvasId);
+                this.ctx = this.canvas.getContext('2d');
+                this.state = gameState;
+                this.showQValues = false;
+                this.showPolicy = false;
+                
+                // 确保Canvas尺寸正确
+                this.canvas.width = GRID_WIDTH * CELL_SIZE;
+                this.canvas.height = GRID_HEIGHT * CELL_SIZE;
+            }
+            
+            // 渲染完整场景
+            render() {
+                this.clearCanvas();
+                this.drawGrid();
+                this.drawEnvironment();
+                
+                if (this.showQValues) {
+                    this.drawQValues();
+                }
+                
+                if (this.showPolicy) {
+                    this.drawPolicy();
+                }
+                
+                this.drawAgent();
+            }
+            
+            // 清空画布
+            clearCanvas() {
+                this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+            }
+            
+            // 绘制网格
+            drawGrid() {
+                this.ctx.strokeStyle = '#e0e0e0';
+                this.ctx.lineWidth = 1;
+                
+                // 绘制垂直线
+                for (let i = 0; i <= GRID_WIDTH; i++) {
+                    this.ctx.beginPath();
+                    this.ctx.moveTo(i * CELL_SIZE, 0);
+                    this.ctx.lineTo(i * CELL_SIZE, GRID_HEIGHT * CELL_SIZE);
+                    this.ctx.stroke();
+                }
+                
+                // 绘制水平线
+                for (let i = 0; i <= GRID_HEIGHT; i++) {
+                    this.ctx.beginPath();
+                    this.ctx.moveTo(0, i * CELL_SIZE);
+                    this.ctx.lineTo(GRID_WIDTH * CELL_SIZE, i * CELL_SIZE);
+                    this.ctx.stroke();
+                }
+            }
+            
+            // 绘制环境元素
+            drawEnvironment() {
+                // 起点 (绿色)
+                this.fillCell(this.state.startPos.row, this.state.startPos.col, '#90EE90', '🏠');
+                
+                // 目标 (金色)
+                this.fillCell(this.state.goalPos.row, this.state.goalPos.col, '#FFD700', '🎯');
+                
+                // 悬崖 (红色)
+                this.state.cliffCols.forEach(col => {
+                    this.fillCell(3, col, '#FF6B6B', '💀');
+                });
+            }
+            
+            // 绘制智能体
+            drawAgent() {
+                const {row, col} = this.state.currentPos;
+                
+                // 绘制智能体圆圈
+                this.ctx.fillStyle = '#4ECDC4';
+                this.ctx.beginPath();
+                this.ctx.arc(
+                    col * CELL_SIZE + CELL_SIZE / 2,
+                    row * CELL_SIZE + CELL_SIZE / 2,
+                    CELL_SIZE / 3,
+                    0, 2 * Math.PI
+                );
+                this.ctx.fill();
+                
+                // 添加边框
+                this.ctx.strokeStyle = '#2c3e50';
+                this.ctx.lineWidth = 3;
+                this.ctx.stroke();
+                
+                // 添加智能体图标
+                this.ctx.fillStyle = '#2c3e50';
+                this.ctx.font = '16px Arial';
+                this.ctx.textAlign = 'center';
+                this.ctx.textBaseline = 'middle';
+                this.ctx.fillText(
+                    '🤖',
+                    col * CELL_SIZE + CELL_SIZE / 2,
+                    row * CELL_SIZE + CELL_SIZE / 2
+                );
+            }
+            
+            // 绘制Q值
+            drawQValues() {
+                this.ctx.font = '8px Arial';
+                this.ctx.textAlign = 'center';
+                this.ctx.textBaseline = 'middle';
+                
+                for (let row = 0; row < GRID_HEIGHT; row++) {
+                    for (let col = 0; col < GRID_WIDTH; col++) {
+                        const state = encodeState(row, col);
+                        const qValues = this.state.qTable[state];
+                        
+                        // 绘制四个方向的Q值
+                        const positions = [
+                            {x: col * CELL_SIZE + CELL_SIZE / 2, y: row * CELL_SIZE + 8}, // UP
+                            {x: col * CELL_SIZE + CELL_SIZE / 2, y: (row + 1) * CELL_SIZE - 8}, // DOWN
+                            {x: col * CELL_SIZE + 8, y: row * CELL_SIZE + CELL_SIZE / 2}, // LEFT
+                            {x: (col + 1) * CELL_SIZE - 8, y: row * CELL_SIZE + CELL_SIZE / 2} // RIGHT
+                        ];
+                        
+                        qValues.forEach((q, action) => {
+                            const pos = positions[action];
+                            this.ctx.fillStyle = q > 0 ? '#2ecc71' : q < 0 ? '#e74c3c' : '#95a5a6';
+                            this.ctx.fillText(q.toFixed(1), pos.x, pos.y);
+                        });
+                    }
+                }
+            }
+            
+            // 绘制策略箭头
+            drawPolicy() {
+                for (let row = 0; row < GRID_HEIGHT; row++) {
+                    for (let col = 0; col < GRID_WIDTH; col++) {
+                        const state = encodeState(row, col);
+                        const qValues = this.state.qTable[state];
+                        const bestAction = qValues.indexOf(Math.max(...qValues));
+                        
+                        if (Math.max(...qValues) > 0) {
+                            this.drawArrow(row, col, bestAction);
+                        }
+                    }
+                }
+            }
+            
+            // 绘制箭头
+            drawArrow(row, col, action) {
+                const centerX = col * CELL_SIZE + CELL_SIZE / 2;
+                const centerY = row * CELL_SIZE + CELL_SIZE / 2;
+                const arrowSize = 8;
+                
+                this.ctx.strokeStyle = '#2c3e50';
+                this.ctx.lineWidth = 2;
+                this.ctx.beginPath();
+                
+                switch(action) {
+                    case ACTIONS.UP:
+                        this.ctx.moveTo(centerX, centerY + arrowSize);
+                        this.ctx.lineTo(centerX, centerY - arrowSize);
+                        this.ctx.lineTo(centerX - 4, centerY - arrowSize + 4);
+                        this.ctx.moveTo(centerX, centerY - arrowSize);
+                        this.ctx.lineTo(centerX + 4, centerY - arrowSize + 4);
+                        break;
+                    case ACTIONS.DOWN:
+                        this.ctx.moveTo(centerX, centerY - arrowSize);
+                        this.ctx.lineTo(centerX, centerY + arrowSize);
+                        this.ctx.lineTo(centerX - 4, centerY + arrowSize - 4);
+                        this.ctx.moveTo(centerX, centerY + arrowSize);
+                        this.ctx.lineTo(centerX + 4, centerY + arrowSize - 4);
+                        break;
+                    case ACTIONS.LEFT:
+                        this.ctx.moveTo(centerX + arrowSize, centerY);
+                        this.ctx.lineTo(centerX - arrowSize, centerY);
+                        this.ctx.lineTo(centerX - arrowSize + 4, centerY - 4);
+                        this.ctx.moveTo(centerX - arrowSize, centerY);
+                        this.ctx.lineTo(centerX - arrowSize + 4, centerY + 4);
+                        break;
+                    case ACTIONS.RIGHT:
+                        this.ctx.moveTo(centerX - arrowSize, centerY);
+                        this.ctx.lineTo(centerX + arrowSize, centerY);
+                        this.ctx.lineTo(centerX + arrowSize - 4, centerY - 4);
+                        this.ctx.moveTo(centerX + arrowSize, centerY);
+                        this.ctx.lineTo(centerX + arrowSize - 4, centerY + 4);
+                        break;
+                }
+                
+                this.ctx.stroke();
+            }
+            
+            // 填充单元格
+            fillCell(row, col, color, emoji = '') {
+                this.ctx.fillStyle = color;
+                this.ctx.fillRect(
+                    col * CELL_SIZE + 1,
+                    row * CELL_SIZE + 1,
+                    CELL_SIZE - 2,
+                    CELL_SIZE - 2
+                );
+                
+                // 添加emoji图标
+                if (emoji) {
+                    this.ctx.font = '20px Arial';
+                    this.ctx.textAlign = 'center';
+                    this.ctx.textBaseline = 'middle';
+                    this.ctx.fillStyle = '#2c3e50';
+                    this.ctx.fillText(
+                        emoji,
+                        col * CELL_SIZE + CELL_SIZE / 2,
+                        row * CELL_SIZE + CELL_SIZE / 2
+                    );
+                }
+            }
+            
+            // 切换Q值显示
+            toggleQValues() {
+                this.showQValues = !this.showQValues;
+                this.render();
+            }
+            
+            // 切换策略显示
+            togglePolicy() {
+                this.showPolicy = !this.showPolicy;
+                this.render();
+            }
+        }
+        
+        // ==================== 图表管理器 ====================
+        class ChartManager {
+            constructor() {
+                this.rewardChart = null;
+                this.qValueChart = null;
+                this.initCharts();
+            }
+            
+            // 初始化图表
+            initCharts() {
+                // 奖励曲线图
+                const rewardCtx = document.getElementById('rewardChart').getContext('2d');
+                this.rewardChart = new Chart(rewardCtx, {
+                    type: 'line',
+                    data: {
+                        labels: [],
+                        datasets: [{
+                            label: '每回合奖励',
+                            data: [],
+                            borderColor: '#3498db',
+                            backgroundColor: 'rgba(52, 152, 219, 0.1)',
+                            borderWidth: 2,
+                            fill: true,
+                            tension: 0.1
+                        }, {
+                            label: '平均奖励 (100回合)',
+                            data: [],
+                            borderColor: '#e74c3c',
+                            backgroundColor: 'rgba(231, 76, 60, 0.1)',
+                            borderWidth: 2,
+                            fill: false,
+                            tension: 0.1
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: {
+                                beginAtZero: false,
+                                title: {
+                                    display: true,
+                                    text: '奖励值'
+                                }
+                            },
+                            x: {
+                                title: {
+                                    display: true,
+                                    text: '回合数'
+                                }
+                            }
+                        },
+                        plugins: {
+                            title: {
+                                display: true,
+                                text: '学习进度 - 奖励曲线'
+                            },
+                            legend: {
+                                display: true,
+                                position: 'top'
+                            }
+                        }
+                    }
+                });
+                
+                // Q值分布图
+                const qValueCtx = document.getElementById('qValueChart').getContext('2d');
+                this.qValueChart = new Chart(qValueCtx, {
+                    type: 'bar',
+                    data: {
+                        labels: ['最大Q值', '最小Q值', '平均Q值', '非零Q值数量'],
+                        datasets: [{
+                            label: 'Q值统计',
+                            data: [0, 0, 0, 0],
+                            backgroundColor: [
+                                'rgba(46, 204, 113, 0.8)',
+                                'rgba(231, 76, 60, 0.8)',
+                                'rgba(52, 152, 219, 0.8)',
+                                'rgba(155, 89, 182, 0.8)'
+                            ],
+                            borderColor: [
+                                '#2ecc71',
+                                '#e74c3c',
+                                '#3498db',
+                                '#9b59b6'
+                            ],
+                            borderWidth: 1
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                title: {
+                                    display: true,
+                                    text: '数值'
+                                }
+                            }
+                        },
+                        plugins: {
+                            title: {
+                                display: true,
+                                text: 'Q值表统计信息'
+                            },
+                            legend: {
+                                display: false
+                            }
+                        }
+                    }
+                });
+            }
+            
+            // 更新奖励图表
+            updateRewardChart(episode, reward) {
+                const maxPoints = 1000; // 最多显示1000个点
+                
+                // 添加新数据点
+                this.rewardChart.data.labels.push(episode);
+                this.rewardChart.data.datasets[0].data.push(reward);
+                
+                // 计算移动平均
+                const windowSize = 100;
+                if (this.rewardChart.data.datasets[0].data.length >= windowSize) {
+                    const recentRewards = this.rewardChart.data.datasets[0].data.slice(-windowSize);
+                    const avgReward = recentRewards.reduce((a, b) => a + b, 0) / windowSize;
+                    this.rewardChart.data.datasets[1].data.push(avgReward);
+                } else {
+                    this.rewardChart.data.datasets[1].data.push(null);
+                }
+                
+                // 限制数据点数量
+                if (this.rewardChart.data.labels.length > maxPoints) {
+                    this.rewardChart.data.labels.shift();
+                    this.rewardChart.data.datasets[0].data.shift();
+                    this.rewardChart.data.datasets[1].data.shift();
+                }
+                
+                this.rewardChart.update('none'); // 无动画更新
+            }
+            
+            // 更新Q值统计图表
+            updateQValueChart(stats) {
+                this.qValueChart.data.datasets[0].data = [
+                    stats.maxQ,
+                    stats.minQ,
+                    stats.avgQ,
+                    stats.nonZeroCount
+                ];
+                this.qValueChart.update('none');
+            }
+            
+            // 重置图表
+            reset() {
+                this.rewardChart.data.labels = [];
+                this.rewardChart.data.datasets[0].data = [];
+                this.rewardChart.data.datasets[1].data = [];
+                this.rewardChart.update();
+                
+                this.qValueChart.data.datasets[0].data = [0, 0, 0, 0];
+                this.qValueChart.update();
+            }
+        }
+        
+        // ==================== 主应用类 ====================
+        class CliffWalkingApp {
+            constructor() {
+                this.gameState = gameState;
+                this.qLearningEngine = new QLearningEngine(this.gameState);
+                this.environment = new Environment(this.gameState);
+                this.visualizer = new SimpleVisualizer('gameCanvas', this.gameState);
+                this.chartManager = new ChartManager();
+                
+                this.isTraining = false;
+                this.trainingInterval = null;
+                this.currentEpisode = 0;
+                
+                // 新增状态变量用于逐步可视化
+                this.isRunningEpisode = false;
+                this.currentState = null;
+                this.episodeReward = 0;
+                this.episodeSteps = 0;
+                this.maxSteps = 200;
+                
+                this.initializeApp();
+            }
+            
+            // 初始化应用
+            initializeApp() {
+                this.setupEventListeners();
+                this.updateUI();
+                this.visualizer.render();
+                console.log('🚀 悬崖漫步RL学习工具初始化完成');
+            }
+            
+            // 设置事件监听器
+            setupEventListeners() {
+                // 训练控制按钮
+                document.getElementById('startBtn').addEventListener('click', () => this.startTraining());
+                document.getElementById('pauseBtn').addEventListener('click', () => this.pauseTraining());
+                document.getElementById('resetBtn').addEventListener('click', () => this.resetAll());
+                
+                // 单步执行按钮
+                document.getElementById('stepBtn').addEventListener('click', () => this.singleStep());
+                
+                // 参数滑块
+                document.getElementById('learningRate').addEventListener('input', (e) => {
+                    this.gameState.params.learningRate = parseFloat(e.target.value);
+                    this.updateUI();
+                });
+                
+                document.getElementById('epsilon').addEventListener('input', (e) => {
+                    this.gameState.params.epsilon = parseFloat(e.target.value);
+                    this.updateUI();
+                });
+                
+                document.getElementById('discountFactor').addEventListener('input', (e) => {
+                    this.gameState.params.discountFactor = parseFloat(e.target.value);
+                    this.updateUI();
+                });
+                
+                document.getElementById('trainingSpeed').addEventListener('input', (e) => {
+                    this.gameState.params.trainingSpeed = parseInt(e.target.value);
+                    this.updateUI();
+                    if (this.isTraining) {
+                        this.pauseTraining();
+                        this.startTraining();
+                    }
+                });
+                
+                // 可视化选项
+                document.getElementById('showQValues').addEventListener('change', (e) => {
+                    this.visualizer.showQValues = e.target.checked;
+                    this.visualizer.render();
+                });
+                
+                document.getElementById('showPolicy').addEventListener('change', (e) => {
+                    this.visualizer.showPolicy = e.target.checked;
+                    this.visualizer.render();
+                });
+                
+                // 调试模式
+                document.getElementById('debugMode').addEventListener('change', (e) => {
+                    const enabled = e.target.checked;
+                    this.qLearningEngine.setDebugMode(enabled);
+                    this.environment.setDebugMode(enabled);
+                });
+            }
+            
+            // 开始训练
+            startTraining() {
+                if (this.isTraining) return;
+                
+                this.isTraining = true;
+                document.getElementById('startBtn').disabled = true;
+                document.getElementById('pauseBtn').disabled = false;
+                
+                const speed = this.gameState.params.trainingSpeed;
+                const interval = speed === 1 ? 1000 : speed === 2 ? 500 : speed === 3 ? 100 : 10;
+                
+                this.trainingInterval = setInterval(() => {
+                    this.runEpisode();
+                }, interval);
+                
+                console.log(`🎯 开始训练，速度: ${speed}级`);
+            }
+            
+            // 暂停训练
+            pauseTraining() {
+                if (!this.isTraining) return;
+                
+                this.isTraining = false;
+                document.getElementById('startBtn').disabled = false;
+                document.getElementById('pauseBtn').disabled = true;
+                
+                if (this.trainingInterval) {
+                    clearInterval(this.trainingInterval);
+                    this.trainingInterval = null;
+                }
+                
+                console.log('⏸️ 训练已暂停');
+            }
+            
+            // 重置所有状态
+            resetAll() {
+                this.pauseTraining();
+                
+                // 重置游戏状态
+                this.gameState.currentPos = {row: 3, col: 0};
+                this.gameState.currentReward = 0;
+                this.gameState.totalSteps = 0;
+                this.gameState.successCount = 0;
+                this.gameState.episodeCount = 0;
+                this.gameState.rewardHistory = [];
+                
+                // 重置Q值表
+                this.qLearningEngine.reset();
+                
+                // 重置图表
+                this.chartManager.reset();
+                
+                // 重置UI
+                this.currentEpisode = 0;
+                this.updateUI();
+                this.visualizer.render();
+                
+                console.log('🔄 系统已完全重置');
+            }
+            
+            // 单步执行
+            singleStep() {
+                if (this.isTraining) return;
+                
+                if (!this.isRunningEpisode) {
+                    // 开始新的回合
+                    this.runEpisode();
+                } else {
+                    // 继续当前回合的下一步
+                    this.runNextStep();
+                }
+            }
+            
+            // 运行一个回合
+            runEpisode() {
+                // 如果当前正在运行步骤，则跳过
+                if (this.isRunningEpisode) return;
+                
+                this.isRunningEpisode = true;
+                this.currentState = this.environment.reset();
+                this.episodeReward = 0;
+                this.episodeSteps = 0;
+                this.maxSteps = 200;
+                
+                // 开始逐步执行
+                this.runNextStep();
+            }
+            
+            // 运行下一步
+            runNextStep() {
+                if (!this.isRunningEpisode || this.episodeSteps >= this.maxSteps) {
+                    this.finishEpisode();
+                    return;
+                }
+                
+                // 选择动作
+                const action = this.qLearningEngine.selectAction(this.currentState);
+                
+                // 执行动作
+                const result = this.environment.step(action);
+                
+                // 更新Q值
+                this.qLearningEngine.updateQValue(this.currentState, action, result.reward, result.state);
+                
+                // 更新状态
+                this.currentState = result.state;
+                this.episodeReward += result.reward;
+                this.episodeSteps++;
+                this.gameState.currentReward = this.episodeReward;
+                this.gameState.totalSteps++;
+                
+                // 立即更新可视化
+                this.visualizer.render();
+                this.updateUI();
+                
+                // 检查是否结束
+                if (result.done) {
+                    // 如果到达目标，增加成功计数
+                    if (result.reward > 0) {
+                        this.gameState.successCount++;
+                    }
+                    this.finishEpisode();
+                    return;
+                }
+                
+                // 根据训练速度设置下一步的延迟
+                const speed = this.gameState.params.trainingSpeed;
+                let delay;
+                switch(speed) {
+                    case 1: delay = 800; break;  // 最慢
+                    case 2: delay = 400; break;  // 慢
+                    case 3: delay = 200; break;  // 中等
+                    case 4: delay = 100; break;  // 快
+                    case 5: delay = 50; break;   // 最快
+                    default: delay = 200; break;
+                }
+                
+                // 如果正在训练，设置延迟执行下一步
+                if (this.isTraining) {
+                    setTimeout(() => this.runNextStep(), delay);
+                } else {
+                    // 单步模式，等待用户点击
+                    this.isRunningEpisode = false;
+                }
+            }
+            
+            // 完成回合
+            finishEpisode() {
+                this.isRunningEpisode = false;
+                
+                // 更新统计信息
+                this.currentEpisode++;
+                this.gameState.episodeCount = this.currentEpisode;
+                this.gameState.rewardHistory.push(this.episodeReward);
+                
+                // 更新图表
+                this.chartManager.updateRewardChart(this.currentEpisode, this.episodeReward);
+                
+                // 定期更新Q值统计
+                if (this.currentEpisode % 10 === 0) {
+                    const qStats = this.qLearningEngine.getQTableStats();
+                    this.chartManager.updateQValueChart(qStats);
+                }
+                
+                // 更新UI
+                this.updateUI();
+                
+                // ε衰减
+                if (this.gameState.params.epsilon > 0.01) {
+                    this.gameState.params.epsilon *= 0.995;
+                }
+                
+                console.log(`📊 Episode ${this.currentEpisode}: 奖励=${this.episodeReward}, 步数=${this.episodeSteps}`);
+            }
+            
+            // 更新UI显示
+            updateUI() {
+                // 更新参数显示
+                document.getElementById('learningRateValue').textContent = this.gameState.params.learningRate.toFixed(3);
+                document.getElementById('epsilonValue').textContent = this.gameState.params.epsilon.toFixed(3);
+                document.getElementById('discountFactorValue').textContent = this.gameState.params.discountFactor.toFixed(2);
+                document.getElementById('trainingSpeedValue').textContent = this.gameState.params.trainingSpeed;
+                
+                // 更新统计信息
+                document.getElementById('episodeCount').textContent = this.gameState.episodeCount;
+                document.getElementById('successCount').textContent = this.gameState.successCount;
+                document.getElementById('totalSteps').textContent = this.gameState.totalSteps;
+                document.getElementById('currentReward').textContent = this.gameState.currentReward.toFixed(1);
+                
+                // 计算成功率
+                const successRate = this.gameState.episodeCount > 0 ? 
+                    (this.gameState.successCount / this.gameState.episodeCount * 100).toFixed(1) : '0.0';
+                document.getElementById('successRate').textContent = successRate + '%';
+                
+                // 计算平均奖励
+                const avgReward = this.gameState.rewardHistory.length > 0 ?
+                    (this.gameState.rewardHistory.reduce((a, b) => a + b, 0) / this.gameState.rewardHistory.length).toFixed(1) : '0.0';
+                document.getElementById('avgReward').textContent = avgReward;
+                
+                // 更新滑块值
+                document.getElementById('learningRate').value = this.gameState.params.learningRate;
+                document.getElementById('epsilon').value = this.gameState.params.epsilon;
+                document.getElementById('discountFactor').value = this.gameState.params.discountFactor;
+                document.getElementById('trainingSpeed').value = this.gameState.params.trainingSpeed;
+            }
+        }
+        
+        // 全局实例
+        let app = null;
+        
+        // 页面加载完成后初始化应用
+        document.addEventListener('DOMContentLoaded', function() {
+            // 等待Chart.js加载完成
+            if (typeof Chart !== 'undefined') {
+                app = new CliffWalkingApp();
+            } else {
+                console.error('Chart.js未加载，请检查CDN连接');
+            }
+        });
+        
+        console.log('✅ T006 图表组件实现完成');
+        console.log('✅ T007 主应用逻辑实现完成');
+        console.log('✅ T008 系统集成完成');
+        console.log('🎉 悬崖漫步RL学习工具开发完成！');
+    </script>
+</body>
+</html>
